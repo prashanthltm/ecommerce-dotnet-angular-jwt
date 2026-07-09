@@ -1,0 +1,130 @@
+name: ecommerce-dotnet-angular-jwt Azure CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AZURE_RESOURCE_GROUP: rg-ecommerce-jwt-dev
+  AZURE_LOCATION: centralindia
+  APP_PREFIX: ecomjwtdev
+  BACKEND_PROJECT: backend/Ecommerce.Api.csproj
+  FRONTEND_FOLDER: frontend
+  FRONTEND_DIST_FOLDER: frontend/dist/ecommerce-angular
+
+jobs:
+  provision-infra:
+    name: Provision Azure resources using Bicep
+    runs-on: ubuntu-latest
+    outputs:
+      api_name: ${{ steps.deploy.outputs.apiAppName }}
+      ui_name: ${{ steps.deploy.outputs.frontendAppName }}
+      api_url: ${{ steps.deploy.outputs.apiUrl }}
+      ui_url: ${{ steps.deploy.outputs.frontendUrl }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Azure login using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create resource group
+        run: |
+          az group create \
+            --name "${{ env.AZURE_RESOURCE_GROUP }}" \
+            --location "${{ env.AZURE_LOCATION }}"
+
+      - name: Deploy Bicep infrastructure
+        id: deploy
+        uses: azure/arm-deploy@v1
+        with:
+          subscriptionId: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          resourceGroupName: ${{ env.AZURE_RESOURCE_GROUP }}
+          template: infra/main.bicep
+          parameters: >-
+            location=${{ env.AZURE_LOCATION }}
+            appPrefix=${{ env.APP_PREFIX }}
+            postgresAdminPassword=${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+            jwtKey=${{ secrets.JWT_KEY }}
+          failOnStdErr: false
+
+  deploy-backend:
+    name: Build and deploy .NET backend
+    runs-on: ubuntu-latest
+    needs: provision-infra
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Azure login using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore backend
+        run: dotnet restore "${{ env.BACKEND_PROJECT }}"
+
+      - name: Build backend
+        run: dotnet build "${{ env.BACKEND_PROJECT }}" --configuration Release --no-restore
+
+      - name: Publish backend
+        run: dotnet publish "${{ env.BACKEND_PROJECT }}" --configuration Release --output backend_publish
+
+      - name: Deploy backend to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ needs.provision-infra.outputs.api_name }}
+          package: backend_publish
+
+  deploy-frontend:
+    name: Build and deploy Angular frontend
+    runs-on: ubuntu-latest
+    needs:
+      - provision-infra
+      - deploy-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Azure login using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install frontend packages
+        working-directory: ${{ env.FRONTEND_FOLDER }}
+        run: npm ci
+
+      - name: Build Angular frontend
+        working-directory: ${{ env.FRONTEND_FOLDER }}
+        run: npm run build -- --configuration production
+
+      - name: Deploy frontend to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ needs.provision-infra.outputs.ui_name }}
+          package: ${{ env.FRONTEND_DIST_FOLDER }}

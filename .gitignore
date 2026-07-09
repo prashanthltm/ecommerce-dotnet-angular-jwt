@@ -4,3 +4,6 @@
 
 /.vs
 /backend/Ecommerce.Api/obj
+/backend/Ecommerce.Api/bin/Debug/net8.0
+/frontend/ecommerce-angular/.angular/cache/18.2.21/ecommerce-angular
+/frontend/ecommerce-angular/node_modules

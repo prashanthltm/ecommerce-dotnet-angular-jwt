@@ -23,6 +23,7 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        Console.Write(request);
         var email = request.Email.Trim().ToLower();
 
         var existingUser = await _context.Users.AnyAsync(x => x.Email == email);
