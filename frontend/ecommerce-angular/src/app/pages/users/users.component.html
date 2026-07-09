@@ -1,0 +1,32 @@
+<div class="container-wide">
+  <div class="header-row">
+    <h2>Registered Users Grid</h2>
+    <button (click)="logout()">Logout</button>
+  </div>
+
+  <p *ngIf="isLoading">Loading users...</p>
+  <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+  <table *ngIf="users.length > 0">
+    <thead>
+      <tr>
+        <th>User Id</th>
+        <th>Full Name</th>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Created Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let user of users">
+        <td>{{ user.id }}</td>
+        <td>{{ user.fullName }}</td>
+        <td>{{ user.email }}</td>
+        <td>{{ user.role }}</td>
+        <td>{{ user.createdDate | date:'medium' }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p *ngIf="!isLoading && users.length === 0 && !errorMessage">No users found.</p>
+</div>

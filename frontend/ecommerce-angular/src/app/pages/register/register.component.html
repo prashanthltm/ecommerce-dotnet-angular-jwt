@@ -1,0 +1,30 @@
+<div class="container">
+  <h2>User Registration</h2>
+
+  <form (ngSubmit)="register()">
+    <div class="form-field">
+      <label>Full Name</label>
+      <input type="text" name="fullName" [(ngModel)]="registerRequest.fullName" required />
+    </div>
+
+    <div class="form-field">
+      <label>Email</label>
+      <input type="email" name="email" [(ngModel)]="registerRequest.email" required />
+    </div>
+
+    <div class="form-field">
+      <label>Password</label>
+      <input type="password" name="password" [(ngModel)]="registerRequest.password" required minlength="6" />
+    </div>
+
+    <button type="submit">Register</button>
+  </form>
+
+  <p class="success" *ngIf="successMessage">{{ successMessage }}</p>
+  <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+  <p>
+    Already registered?
+    <a routerLink="/login">Login here</a>
+  </p>
+</div>
